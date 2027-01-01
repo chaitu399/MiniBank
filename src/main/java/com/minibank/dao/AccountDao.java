@@ -2,6 +2,7 @@ package com.minibank.dao;
 
 import com.minibank.model.Account;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -30,7 +31,28 @@ public class AccountDao {
 
     /** Returns an empty Optional when no account has this id. */
     public Optional<Account> findById(Connection connection, int id) throws SQLException {
-        String sql = "SELECT account_id, holder_name, balance FROM accounts WHERE account_id = ?";
+        return find(connection, id, "SELECT account_id, holder_name, balance FROM accounts WHERE account_id = ?");
+    }
+
+    /**
+     * Same as findById, but locks the row until commit or rollback, so two
+     * withdrawals at the same moment cannot both spend the same money.
+     */
+    public Optional<Account> findByIdAndLock(Connection connection, int id) throws SQLException {
+        return find(connection, id,
+                "SELECT account_id, holder_name, balance FROM accounts WHERE account_id = ? FOR UPDATE");
+    }
+
+    public void updateBalance(Connection connection, int id, BigDecimal newBalance) throws SQLException {
+        String sql = "UPDATE accounts SET balance = ? WHERE account_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setBigDecimal(1, newBalance);
+            statement.setInt(2, id);
+            statement.executeUpdate();
+        }
+    }
+
+    private Optional<Account> find(Connection connection, int id, String sql) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
             try (ResultSet row = statement.executeQuery()) {

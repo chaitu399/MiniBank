@@ -5,6 +5,7 @@ import com.minibank.model.Account;
 import com.minibank.service.BankException;
 import com.minibank.service.BankService;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.Scanner;
 
@@ -25,6 +26,8 @@ public class BankMenu {
             System.out.println("===== MINI BANK =====");
             System.out.println("1. Create account");
             System.out.println("2. Check balance");
+            System.out.println("3. Deposit");
+            System.out.println("4. Withdraw");
             System.out.println("0. Exit");
             System.out.print("Choose an option: ");
 
@@ -37,11 +40,13 @@ public class BankMenu {
                 switch (choice) {
                     case "1" -> createAccount();
                     case "2" -> checkBalance();
+                    case "3" -> deposit();
+                    case "4" -> withdraw();
                     case "0" -> {
                         System.out.println("GoodBye.");
                         return;
                     }
-                    default -> System.out.println("Please choose 1, 2 or 0.");
+                    default -> System.out.println("Please choose a number from the menu.");
                 }
             } catch (BankException e) {
                 System.out.println("Sorry: " + e.getMessage());
@@ -59,6 +64,27 @@ public class BankMenu {
 
     private void checkBalance() throws BankException, SQLException {
         print(bank.getAccount(askAccountNumber()));
+    }
+
+    private void deposit() throws BankException, SQLException {
+        Account account = bank.deposit(askAccountNumber(), askAmount());
+        System.out.println("Deposit successful.");
+        print(account);
+    }
+
+    private void withdraw() throws BankException, SQLException {
+        Account account = bank.withdraw(askAccountNumber(), askAmount());
+        System.out.println("Withdrawal successful.");
+        print(account);
+    }
+
+    private BigDecimal askAmount() throws BankException {
+        String text = ask("Amount in Rs.: ").strip();
+        try {
+            return new BigDecimal(text);
+        } catch (NumberFormatException e) {
+            throw new BankException("Amount must be a number, like 500 or 99.50.");
+        }
     }
 
     private int askAccountNumber() throws BankException {
