@@ -12,6 +12,9 @@ import java.util.Properties;
 /** Reads the config file and opens connections to MySQL. */
 public class Database {
 
+    private static final int WRONG_LOGIN = 1045;
+    private static final String CANNOT_REACH = "08S01";
+
     private final String url;
     private final String user;
     private final String password;
@@ -35,6 +38,17 @@ public class Database {
     /** Whoever calls this must close the connection (use try-with-resources). */
     public Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url, user, password);
+    }
+
+    /** Turns a database error into a message a person can understand. */
+    public static String explain(SQLException e) {
+        if (e.getErrorCode() == WRONG_LOGIN) {
+            return "MySQL rejected the username or password. Check db.properties.";
+        }
+        if (CANNOT_REACH.equals(e.getSQLState())) {
+            return "Cannot reach MySQL. Is it running, and is the port in db.url correct?";
+        }
+        return "Database error: " + e.getMessage();
     }
 
     private static String required(Properties config, String key) throws IOException {
