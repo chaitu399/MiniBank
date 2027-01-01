@@ -1,0 +1,14 @@
+# Your real database password lives here. Never commit it.
+db.properties
+
+# Build output
+target/
+out/
+*.class
+
+# IDE files
+.classpath
+.project
+.settings/
+.idea/
+.vscode/
