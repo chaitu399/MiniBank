@@ -28,6 +28,7 @@ public class BankMenu {
             System.out.println("2. Check balance");
             System.out.println("3. Deposit");
             System.out.println("4. Withdraw");
+            System.out.println("5. Transfer");
             System.out.println("0. Exit");
             System.out.print("Choose an option: ");
 
@@ -42,6 +43,7 @@ public class BankMenu {
                     case "2" -> checkBalance();
                     case "3" -> deposit();
                     case "4" -> withdraw();
+                    case "5" -> transfer();
                     case "0" -> {
                         System.out.println("GoodBye.");
                         return;
@@ -78,6 +80,14 @@ public class BankMenu {
         print(account);
     }
 
+    private void transfer() throws BankException, SQLException {
+        int fromId = askAccountNumber("From account number: ");
+        int toId = askAccountNumber("To account number: ");
+        Account sender = bank.transfer(fromId, toId, askAmount());
+        System.out.println("Money Sent.");
+        print(sender);
+    }
+
     private BigDecimal askAmount() throws BankException {
         String text = ask("Amount in Rs.: ").strip();
         try {
@@ -88,7 +98,11 @@ public class BankMenu {
     }
 
     private int askAccountNumber() throws BankException {
-        String text = ask("Account number: ").strip();
+        return askAccountNumber("Account number: ");
+    }
+
+    private int askAccountNumber(String question) throws BankException {
+        String text = ask(question).strip();
         try {
             return Integer.parseInt(text);
         } catch (NumberFormatException e) {

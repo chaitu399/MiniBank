@@ -60,6 +60,35 @@ public class BankService {
         return changeBalance(id, TransactionType.WITHDRAW, amount);
     }
 
+    /** Moves money between two accounts. Returns the sender's account after the transfer. */
+    public Account transfer(int fromId, int toId, BigDecimal amount) throws BankException, SQLException {
+        checkAmount(amount);
+        if (fromId == toId) {
+            throw new BankException("Choose two different accounts.");
+        }
+
+        try (Connection connection = database.getConnection()) {
+            connection.setAutoCommit(false); // the database transaction starts here
+            try {
+                // Always lock the smaller number first. Otherwise two opposite transfers
+                // could each hold one account and wait for the other (a deadlock).
+                Account first = lockAccount(connection, Math.min(fromId, toId));
+                Account second = lockAccount(connection, Math.max(fromId, toId));
+                Account from = fromId < toId ? first : second;
+                Account to = fromId < toId ? second : first;
+
+                Account sender = applyChange(connection, from, TransactionType.TRANSFER_OUT, amount, toId);
+                applyChange(connection, to, TransactionType.TRANSFER_IN, amount, fromId);
+
+                connection.commit(); // two balances and two history rows are saved together
+                return sender;
+            } catch (BankException | SQLException | RuntimeException e) {
+                connection.rollback(); // nothing is saved, for either account
+                throw e;
+            }
+        }
+    }
+
     /** Saves the new balance and its history row together, or saves neither. */
     private Account changeBalance(int id, TransactionType type, BigDecimal amount)
             throws BankException, SQLException {
@@ -68,24 +97,36 @@ public class BankService {
         try (Connection connection = database.getConnection()) {
             connection.setAutoCommit(false); // the database transaction starts here
             try {
-                Account account = accountDao.findByIdAndLock(connection, id)
-                        .orElseThrow(() -> noAccount(id));
-
-                BigDecimal newBalance = type == TransactionType.DEPOSIT
-                        ? account.balance().add(amount)
-                        : account.balance().subtract(amount);
-                checkNewBalance(account, newBalance);
-
-                accountDao.updateBalance(connection, id, newBalance);
-                transactionDao.insert(connection, id, type, amount, newBalance);
+                Account account = lockAccount(connection, id);
+                Account updated = applyChange(connection, account, type, amount, null);
 
                 connection.commit(); // both changes are saved together
-                return new Account(id, account.holderName(), newBalance);
+                return updated;
             } catch (BankException | SQLException | RuntimeException e) {
                 connection.rollback(); // neither change is saved
                 throw e;
             }
         }
+    }
+
+    /** Updates one balance and adds its history row. The caller must commit or roll back. */
+    private Account applyChange(Connection connection, Account account, TransactionType type,
+                                BigDecimal amount, Integer otherAccountId)
+            throws BankException, SQLException {
+        BigDecimal newBalance = switch (type) {
+            case DEPOSIT, TRANSFER_IN -> account.balance().add(amount);
+            case WITHDRAW, TRANSFER_OUT -> account.balance().subtract(amount);
+        };
+        checkNewBalance(account, newBalance);
+
+        accountDao.updateBalance(connection, account.id(), newBalance);
+        transactionDao.insert(connection, account.id(), type, amount, newBalance, otherAccountId);
+        return new Account(account.id(), account.holderName(), newBalance);
+    }
+
+    private Account lockAccount(Connection connection, int id) throws BankException, SQLException {
+        return accountDao.findByIdAndLock(connection, id)
+                .orElseThrow(() -> noAccount(id));
     }
 
     private void checkAmount(BigDecimal amount) throws BankException {
