@@ -4,14 +4,19 @@ import com.minibank.dao.AccountDao;
 import com.minibank.dao.TransactionDao;
 import com.minibank.db.Database;
 import com.minibank.model.Account;
+import com.minibank.model.Transaction;
 import com.minibank.model.TransactionType;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 
 /** The bank's rules. It checks the input, then asks the DAO to do the SQL. */
 public class BankService {
+
+    /** History shows at most this many of the newest rows. */
+    public static final int HISTORY_LIMIT = 100;
 
     private static final int MAX_NAME_LENGTH = 100; // same as holder_name in schema.sql
     private static final BigDecimal MAX_MONEY = new BigDecimal("9999999999999.99"); // largest DECIMAL(15,2)
@@ -32,12 +37,17 @@ public class BankService {
     }
 
     public Account createAccount(String holderName) throws BankException, SQLException {
-        String name = holderName.strip();
+        String name = holderName.strip().replaceAll("\\s+", " ");
         if (name.isEmpty()) {
             throw new BankException("Name cannot be empty.");
         }
         if (name.length() > MAX_NAME_LENGTH) {
             throw new BankException("Name cannot be longer than " + MAX_NAME_LENGTH + " letters.");
+        }
+        // Starts with a letter, then letters, spaces, dots, hyphens and apostrophes.
+        // \p{L} is a letter in any language, and \p{M} is an accent or vowel sign.
+        if (!name.matches("\\p{L}[\\p{L}\\p{M} .'\u2019-]*")) {
+            throw new BankException("Name can have only letters, spaces, dots, hyphens and apostrophes.");
         }
 
         try (Connection connection = database.getConnection()) {
@@ -49,6 +59,27 @@ public class BankService {
     public Account getAccount(int id) throws BankException, SQLException {
         try (Connection connection = database.getConnection()) {
             return findAccount(connection, id);
+        }
+    }
+
+    public List<Account> getAllAccounts() throws SQLException {
+        try (Connection connection = database.getConnection()) {
+            return accountDao.findAll(connection);
+        }
+    }
+
+    /** One account's history, newest first. */
+    public List<Transaction> getHistory(int accountId) throws BankException, SQLException {
+        try (Connection connection = database.getConnection()) {
+            findAccount(connection, accountId); // gives a clear message if it does not exist
+            return transactionDao.findLatestByAccount(connection, accountId, HISTORY_LIMIT);
+        }
+    }
+
+    /** The whole bank's history, newest first. */
+    public List<Transaction> getAllHistory() throws SQLException {
+        try (Connection connection = database.getConnection()) {
+            return transactionDao.findLatest(connection, HISTORY_LIMIT);
         }
     }
 

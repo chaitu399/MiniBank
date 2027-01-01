@@ -2,15 +2,21 @@ package com.minibank.menu;
 
 import com.minibank.db.Database;
 import com.minibank.model.Account;
+import com.minibank.model.Transaction;
 import com.minibank.service.BankException;
 import com.minibank.service.BankService;
+import com.minibank.service.InputParser;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Scanner;
 
 /** Shows the menu, reads what the user types and prints the answers. No SQL here. */
 public class BankMenu {
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
 
     private final BankService bank;
     private final Scanner input;
@@ -29,6 +35,7 @@ public class BankMenu {
             System.out.println("3. Deposit");
             System.out.println("4. Withdraw");
             System.out.println("5. Transfer");
+            System.out.println("6. History");
             System.out.println("0. Exit");
             System.out.print("Choose an option: ");
 
@@ -44,6 +51,7 @@ public class BankMenu {
                     case "3" -> deposit();
                     case "4" -> withdraw();
                     case "5" -> transfer();
+                    case "6" -> history();
                     case "0" -> {
                         System.out.println("GoodBye.");
                         return;
@@ -88,13 +96,25 @@ public class BankMenu {
         print(sender);
     }
 
-    private BigDecimal askAmount() throws BankException {
-        String text = ask("Amount in Rs.: ").strip();
-        try {
-            return new BigDecimal(text);
-        } catch (NumberFormatException e) {
-            throw new BankException("Amount must be a number, like 500 or 99.50.");
+    private void history() throws BankException, SQLException {
+        List<Transaction> transactions = bank.getHistory(askAccountNumber());
+        if (transactions.isEmpty()) {
+            System.out.println("No transactions yet.");
+            return;
         }
+        System.out.printf("%-17s %-13s %17s %17s  %s%n", "Date", "Type", "Amount", "Balance", "Other account");
+        for (Transaction t : transactions) {
+            String other = t.otherAccountId() == null ? "-" : t.otherAccountId() + " " + t.otherHolderName();
+            System.out.printf("%-17s %-13s %17s %17s  %s%n",
+                    DATE.format(t.createdAt()), t.type(), t.amount(), t.balanceAfter(), other);
+        }
+        if (transactions.size() == BankService.HISTORY_LIMIT) {
+            System.out.println("Showing the latest " + BankService.HISTORY_LIMIT + " transactions.");
+        }
+    }
+
+    private BigDecimal askAmount() throws BankException {
+        return InputParser.amount(ask("Amount in Rs.: "));
     }
 
     private int askAccountNumber() throws BankException {
@@ -102,12 +122,7 @@ public class BankMenu {
     }
 
     private int askAccountNumber(String question) throws BankException {
-        String text = ask(question).strip();
-        try {
-            return Integer.parseInt(text);
-        } catch (NumberFormatException e) {
-            throw new BankException("Account number must be a whole number, like 1.");
-        }
+        return InputParser.accountNumber(ask(question));
     }
 
     private String ask(String question) {

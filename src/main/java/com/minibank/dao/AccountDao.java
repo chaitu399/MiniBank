@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** The only class that runs SQL on the accounts table. */
@@ -27,6 +29,18 @@ public class AccountDao {
                 return keys.getInt(1);
             }
         }
+    }
+
+    public List<Account> findAll(Connection connection) throws SQLException {
+        String sql = "SELECT account_id, holder_name, balance FROM accounts ORDER BY account_id";
+        List<Account> accounts = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet row = statement.executeQuery()) {
+            while (row.next()) {
+                accounts.add(toAccount(row));
+            }
+        }
+        return accounts;
     }
 
     /** Returns an empty Optional when no account has this id. */
@@ -59,11 +73,15 @@ public class AccountDao {
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new Account(
-                        row.getInt("account_id"),
-                        row.getString("holder_name"),
-                        row.getBigDecimal("balance")));
+                return Optional.of(toAccount(row));
             }
         }
+    }
+
+    private Account toAccount(ResultSet row) throws SQLException {
+        return new Account(
+                row.getInt("account_id"),
+                row.getString("holder_name"),
+                row.getBigDecimal("balance"));
     }
 }
