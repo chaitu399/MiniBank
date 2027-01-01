@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Bank</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Mini Bank</h1>
+    <p id="connection" class="connection" role="status">Connecting</p>
+  </header>
+
+  <main>
+    <section class="accounts" aria-labelledby="accounts-title">
+      <h2 id="accounts-title">Accounts</h2>
+      <ul id="account-list"></ul>
+
+      <form id="account-form" novalidate>
+        <label for="new-name">New account holder</label>
+        <div class="inline">
+          <input id="new-name" name="name" autocomplete="off" maxlength="100" placeholder="Full name">
+          <button type="submit" class="secondary">Open account</button>
+        </div>
+        <p id="account-message" class="message" role="status"></p>
+      </form>
+    </section>
+
+    <div class="work">
+      <section aria-labelledby="money-title">
+        <h2 id="money-title">Move money</h2>
+        <form id="money-form" novalidate>
+          <fieldset class="kinds">
+            <legend class="hidden">Type</legend>
+            <label><input type="radio" name="kind" value="deposit" checked><span>Deposit</span></label>
+            <label><input type="radio" name="kind" value="withdraw"><span>Withdraw</span></label>
+            <label><input type="radio" name="kind" value="transfer"><span>Transfer</span></label>
+          </fieldset>
+          <div class="fields">
+            <div class="field">
+              <label for="account" id="account-label">To account</label>
+              <select id="account" name="account"></select>
+            </div>
+            <div class="field" id="to-field" hidden>
+              <label for="to">To account</label>
+              <select id="to" name="to"></select>
+            </div>
+            <div class="field amount">
+              <label for="amount">Amount (₹)</label>
+              <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+            <button type="submit" id="money-button">Deposit</button>
+          </div>
+          <p id="money-message" class="message" role="status"></p>
+        </form>
+      </section>
+
+      <section aria-labelledby="history-title">
+        <div class="heading">
+          <h2 id="history-title">All transactions</h2>
+          <button type="button" id="show-all" class="link" hidden>Show all accounts</button>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="history-title">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Date and time</th>
+                <th scope="col">Account</th>
+                <th scope="col">Details</th>
+                <th scope="col" class="num">Money out</th>
+                <th scope="col" class="num">Money in</th>
+                <th scope="col" class="num">Balance</th>
+              </tr>
+            </thead>
+            <tbody id="history"></tbody>
+          </table>
+        </div>
+        <p id="history-note" class="note"></p>
+      </section>
+    </div>
+  </main>
+
+  <footer>Student practice project. No real money or real customers.</footer>
+</body>
+</html>
